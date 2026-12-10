@@ -4,7 +4,7 @@ Script Tampermonkey qui ajoute à Ikariam des tableaux de synthèse de l'empire 
 ressources, bâtiments, armée, espionnage, tableau de bord financier, bénédictions divines,
 mouvements de troupes et de flottes.
 
-Version actuelle : **v3.29** (version stable depuis la v3.0) (testée sur le serveur français, jeu 17.6.1,
+Version actuelle : **v3.30** (version stable depuis la v3.0) (testée sur le serveur français, jeu 17.6.1,
 Chrome + Tampermonkey 5.5.1).
 
 ## Ce qu'apporte la v3.0 par rapport à l'Imperator d'origine
@@ -27,7 +27,7 @@ Chrome + Tampermonkey 5.5.1).
   avant assez de cristal, prochaine recherche par domaine (conseiller en recherches).
 - **Classement** (v3.29) : rang et points des 14 classements relevés au fil du jeu (ou d'un clic
   sur « Tout relever ») ; courbes en points, indice 100 ou rang, tendance et projection ; délai
-  avant de dépasser le joueur devant (ou d'être rattrapé) ; rivaux épinglés, alliance ; export CSV.
+  avant de dépasser le joueur devant (ou d'être rattrapé) ; rivaux épinglés, alliance ; classement d'alliance (v3.30) ; export CSV.
 - **Alertes de bureau** (fin de chargement, de construction…), avec leur historique (v3.1,
   entrée « Alertes » du menu de gauche), et mises à jour automatiques par Tampermonkey.
 - **Plus léger et plus sûr** : français et anglais uniquement, sauvegarde regroupée, erreurs
@@ -41,8 +41,7 @@ Fonctions écrites et testées hors jeu, pas encore vérifiées en jeu faute d'o
 - nouvelle cible complète dès l'ouverture de la Cachette ;
 - icône du Spartiate ; notification de fin de construction.
 
-Classement (v3.29) : le **classement d'alliance** n'est pas encore suivi (capture de la page
-attendue) ; un rival n'est relevé que s'il figure dans les 50 joueurs autour de ton rang.
+Classement : un rival n'est relevé que s'il figure dans les 50 joueurs autour de ton rang.
 
 Non traité : les **mouvements hostiles** (attaques, espionnage reçus), en attente d'une
 capture du Conseiller militaire.

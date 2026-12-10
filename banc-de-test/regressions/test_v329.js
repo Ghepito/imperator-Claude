@@ -11,14 +11,14 @@ w.eval(fs.readFileSync(require.resolve('jquery1'), 'utf8'));
 const $ = w.jQuery;
 
 // --- 1. Partie données (parseurs/classement.js) ---
-const a = s.indexOf('var HIGHSCORE_TYPES = ['), b = s.indexOf('// fin v3.29 classements');
+const a = s.indexOf('var HIGHSCORE_TYPES = ['), b = s.indexOf('// fin des classements (v3.29-v3.30)');
 t('bloc des classements présent', a > 0 && b > a);
 function Value(k, d) { this.data = JSON.parse(JSON.stringify(d)); this.saves = 0; }
 Value.prototype = { get() { return this.data; }, load() {}, save() { this.saves++; }, saveSoon() {} };
 const Utils = { iterateIkariamAjaxResponse: (r, f) => r.forEach((it, i) => f(i, it[0], it[1])) };
 const Constants = { IkariamAjaxResponseType: { CHANGE_VIEW: 'changeView', UPDATE_GLOBAL_DATA: 'updateGlobalData' } };
 const D = new Function('$', 'Data', 'Utils', 'Constants', 'unsafeWindow', s.slice(a, b) +
-  'return { HIGHSCORE_TYPES, parseHighscoreHtml, mergeHighscore, pruneHighscore, processHighscoreView, highscoreCsv, highscoreTypesToFetch, getHighscoreData, registerHighscoreChangedHandler, _impHsSyncToken, _impHsShort };')(
+  'return { HIGHSCORE_TYPES, HIGHSCORE_ALLY_TYPES, parseHighscoreAllyHtml, parseHighscoreHtml, mergeHighscore, pruneHighscore, processHighscoreView, highscoreCsv, highscoreTypesToFetch, getHighscoreData, registerHighscoreChangedHandler, _impHsSyncToken, _impHsShort };')(
   $, { Value }, Utils, Constants, { ikariam: { model: { actionRequest: 'old' } } });
 t('14 classements connus', D.HIGHSCORE_TYPES.length === 14);
 t('« 68,93M » → 68 930 000', D._impHsShort('68,93M') === 68930000);
@@ -85,14 +85,14 @@ D2._impHsSyncToken([['updateGlobalData', { actionRequest: 'neuf' }]]);
 t('jeton du jeu mis à jour après un relevé', uw.ikariam.model.actionRequest === 'neuf');
 // CSV
 const csv = D.highscoreCsv(st);
-t('CSV : en-tête, « ; », rôle', /^﻿Date;Classement;Joueur;Alliance;Rang;Points;Suivi\r\n/.test(csv) && /;Total des points;Moi;T9;11;2600500;moi/.test(csv) && /;Derriere;T7;12;\d+;voisin/.test(csv));
+t('CSV : en-tête, « ; », rôle', /^\ufeffDate;Portée;Classement;Nom;Alliance;Rang;Points;Membres;Suivi\r\n/.test(csv) && /;joueur;Total des points;Moi;T9;11;2600500;;moi/.test(csv) && /;Derriere;T7;12;\d+;;voisin/.test(csv), csv.slice(0, 200));
 t('branché sur la vue highscore', /view == 'highscore'\) \{\s*processHighscoreView\(viewHtml\)/.test(s));
 
 // --- 2. Onglet (calculs et graphique) ---
 const ta = s.indexOf('var __IMP_HS_PALETTE'), tb = s.indexOf('function __impHsInjectCSS()');
 const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-const IkaTools = { EmpireData: { Highscore: { TYPES: D.HIGHSCORE_TYPES } } };
+const IkaTools = { EmpireData: { Highscore: { TYPES: D.HIGHSCORE_TYPES, types: sc => sc === 'ally' ? D.HIGHSCORE_ALLY_TYPES : D.HIGHSCORE_TYPES } } };
 const U = new Function('$', '__impEsc', '__impFmt', 'IkaTools', s.slice(ta, tb) +
   'return { __impHsLinReg, __impHsStats, __impHsVersus, __impHsSeries, __impHsChartSvg, __impHsRecap, __impHsUi, __impHsEta, __impHsShort, __impHsRivals };')($, esc, fmt, IkaTools);
 const lr = U.__impHsLinReg([[0, 10], [1440, 20], [2880, 30]]);

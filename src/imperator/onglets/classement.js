@@ -9,6 +9,17 @@
         var __IMP_HS_PERIODS = [['1', '24 h', 1440], ['7', '7 j', 10080], ['30', '30 j', 43200], ['90', '90 j', 129600], ['all', 'Tout', Infinity]];
         var __impHsChart = null;   // géométrie du dernier graphique (survol)
 
+        // v3.30 : portée affichée (joueur ou alliance), gardée dans les réglages du joueur.
+        function __impHsScope() {
+            try { return (IkaTools.EmpireData.Highscore.get().ui || {}).scope === 'ally' ? 'ally' : 'player'; } catch (e) { return 'player'; }
+        }
+        function __impHsIsAlly(store) { return !!(store && store.kind === 'ally'); }
+        function __impHsMeLabel(store) {
+            if (!__impHsIsAlly(store)) return 'Moi';
+            var p = store.me && store.players[store.me.id];
+            return (p && p.a) || 'Nous';
+        }
+
         function __impHsUi(store) {
             var ui = $.extend({ cats: ['score'], mode: 'points', period: '7', trend: true, ally: false,
                                 hidden: [], ccol: {}, pcol: {} }, store.ui || {});
@@ -131,7 +142,7 @@
                 var p = store.players[s.id] || {}, lab = store.labels[s.cat] || s.cat;
                 s.color = __IMP_HS_PALETTE[col[multi ? s.cat : s.id]];
                 s.dash = multi ? __IMP_HS_DASH[Math.min(s.pi, __IMP_HS_DASH.length - 1)] : '';
-                s.name = s.me ? 'Moi' : (p.n || s.id);
+                s.name = s.me ? __impHsMeLabel(store) : (p.n || s.id);
                 s.label = multi ? (lab + (s.me ? '' : ' · ' + s.name)) : (s.name + (p.a && !s.me ? ' [' + p.a + ']' : ''));
                 s.trend = ui.trend ? __impHsLinReg(s.pts) : null;
             });
@@ -319,7 +330,7 @@
         }
 
         function __impHsRecap(store, ui, now, S) {
-            var types = IkaTools.EmpireData.Highscore.TYPES;
+            var types = IkaTools.EmpireData.Highscore.types(__impHsIsAlly(store) ? 'ally' : 'player');
             var col = {};
             if (S.multi) S.list.forEach(function(s) { col[s.cat] = s.color; });
             var rows = types.map(function(t) {
@@ -337,7 +348,8 @@
                     '<td class="' + (st.age > 1440 ? 'imp-hs-stale' : 'imp-hs-muted') + '">' + __impHsAge(st.age) + '</td></tr>';
             });
             return '<table class="imp-hs-table"><thead><tr><th>Classement</th><th>Rang</th><th>24 h</th><th>7 j</th>' +
-                   '<th>Points</th><th>24 h</th><th>7 j</th><th>30 j</th><th>Devant moi</th><th>Derrière moi</th><th>Relevé</th></tr></thead><tbody>' +
+                   '<th>Points</th><th>24 h</th><th>7 j</th><th>30 j</th><th>' + (__impHsIsAlly(store) ? 'Devant nous' : 'Devant moi') + '</th><th>' +
+                   (__impHsIsAlly(store) ? 'Derrière nous' : 'Derrière moi') + '</th><th>Relevé</th></tr></thead><tbody>' +
                    rows.join('') + '</tbody></table>';
         }
 
@@ -351,7 +363,11 @@
                 var v = __impHsVersus(store, type, id, now);
                 var pinned = store.pinned.indexOf(id) >= 0;
                 var name = __impHsPlayerName(store, id) + (pinned ? '' : ' <span class="imp-hs-muted">(alliance)</span>');
-                if (!v) return '<tr><td>' + name + '</td><td colspan="5" class="imp-hs-muted">pas de relevé dans ce classement (visible seulement à ±25 rangs de toi)</td></tr>';
+                if (!v) {
+                    var onPage = (store.pages[type] && store.pages[type].r || []).some(function(r) { return r[1] === id; });
+                    return '<tr><td>' + name + '</td><td colspan="5" class="imp-hs-muted">' + (onPage ? 'suivi à partir du prochain relevé'
+                           : 'pas de relevé dans ce classement' + (__impHsIsAlly(store) ? '' : ' (visible seulement à ±25 rangs de toi)')) + '</td></tr>';
+                }
                 var cross = v.eta == null ? '<span class="imp-hs-muted">' + (v.rate == null || v.myRate == null ? 'rythme inconnu' : v.gap > 0 ? 's’éloigne' : 'ne te rattrape pas') + '</span>'
                           : v.gap > 0 ? '<b class="imp-hs-good">tu le dépasses ' + __impHsEta(v.eta) + '</b>'
                           : '<b class="imp-hs-bad">il te dépasse ' + __impHsEta(v.eta) + '</b>';
@@ -359,8 +375,8 @@
                        '</td><td class="imp-hs-num ' + (v.gap > 0 ? 'imp-hs-bad' : 'imp-hs-good') + '">' + __impHsSigned(-v.gap, true) +
                        '</td><td class="imp-hs-num">' + (v.rate == null ? '—' : __impHsSigned(v.rate, true) + '/j') + '</td><td>' + cross + '</td></tr>';
             });
-            return '<div class="imp-hs-sub">Rivaux et alliance · ' + lab + '</div>' +
-                   '<table class="imp-hs-table imp-hs-rivals"><thead><tr><th>Joueur</th><th>Rang</th><th>Points</th><th>Mon écart</th><th>Rythme</th><th>Croisement</th></tr></thead><tbody>' +
+            return '<div class="imp-hs-sub">' + (__impHsIsAlly(store) ? 'Alliances suivies' : 'Rivaux et alliance') + ' · ' + lab + '</div>' +
+                   '<table class="imp-hs-table imp-hs-rivals"><thead><tr><th>' + (__impHsIsAlly(store) ? 'Alliance' : 'Joueur') + '</th><th>Rang</th><th>Points</th><th>Mon écart</th><th>Rythme</th><th>Croisement</th></tr></thead><tbody>' +
                    rows.join('') + '</tbody></table>';
         }
 
@@ -373,7 +389,7 @@
             o += '<span class="imp-hs-grp">' + __IMP_HS_PERIODS.map(function(p) { return btn('imp-hs-period', 'data-p', p[0], ui.period, p[1]); }).join('') + '</span>';
             o += '<label class="imp-hs-grp"><input type="checkbox" class="imp-hs-trend"' + (ui.trend ? ' checked' : '') + '> Tendance</label>';
             // joueurs
-            o += '<span class="imp-hs-grp imp-hs-players"><span class="imp-hs-chip on imp-hs-me">Moi</span>';
+            o += '<span class="imp-hs-grp imp-hs-players"><span class="imp-hs-chip on imp-hs-me">' + __impEsc(__impHsMeLabel(store)) + '</span>';
             store.pinned.forEach(function(id) {
                 var p = store.players[id] || {}, on = ui.hidden.indexOf(id) < 0;
                 o += '<span class="imp-hs-chip' + (on ? ' on' : '') + '"><a href="javascript:void(0)" class="imp-hs-toggle" data-id="' + id + '">' + __impEsc(p.n || id) +
@@ -390,7 +406,7 @@
                 var p = store.players[r[1]] || {};
                 opts += '<option value="' + r[1] + '">' + r[0] + ' · ' + __impEsc(p.n || r[1]) + (p.a ? ' [' + __impEsc(p.a) + ']' : '') + '</option>';
             });
-            if (opts) o += '<select class="imp-hs-pin"><option value="">+ Épingler un rival…</option>' + opts + '</select>';
+            if (opts) o += '<select class="imp-hs-pin"><option value="">+ Épingler ' + (__impHsIsAlly(store) ? 'une alliance' : 'un rival') + '…</option>' + opts + '</select>';
             o += '</span></div>';
             return o;
         }
@@ -492,9 +508,9 @@
             __impHsDelegated = true;
             var H = function() { return IkaTools.EmpireData.Highscore; };
             function change(f) {
-                var store = H().get(), ui = __impHsUi(store);
+                var scope = __impHsScope(), store = H().get(scope), ui = __impHsUi(store);
                 f(ui, store);
-                H().saveUi(ui);
+                H().saveUi(ui, scope);
                 if (window.__impClassementRedraw) window.__impClassementRedraw();
             }
             $(document)
@@ -514,8 +530,13 @@
                   var id = $(this).attr('data-id');
                   change(function(ui) { var i = ui.hidden.indexOf(id); if (i < 0) ui.hidden.push(id); else ui.hidden.splice(i, 1); });
               })
-              .on('click', '.imp-hs-unpin', function() { H().setPinned($(this).attr('data-id'), false); })
-              .on('change', '.imp-hs-pin', function() { var v = $(this).val(); if (v) H().setPinned(v, true); })
+              .on('click', '.imp-hs-unpin', function() { H().setPinned($(this).attr('data-id'), false, __impHsScope()); })
+              .on('change', '.imp-hs-pin', function() { var v = $(this).val(); if (v) H().setPinned(v, true, __impHsScope()); })
+              .on('click', '.imp-hs-scope', function() {   // v3.30 : joueur / alliance
+                  var sc = $(this).attr('data-scope'), st = H().get(), ui = __impHsUi(st);
+                  ui.scope = sc; H().saveUi(ui);
+                  if (window.__impClassementRedraw) window.__impClassementRedraw();
+              })
               .on('click', '.imp-hs-csv', __impHsDownloadCsv)
               .on('click', '.imp-hs-fetch', function() {
                   var $p = $('.imp-hs-progress');
@@ -537,23 +558,32 @@
         }
 
         function __impHsContent() {
-            var H = IkaTools.EmpireData.Highscore, store = H.get(), ui = __impHsUi(store);
+            var H = IkaTools.EmpireData.Highscore, scope = __impHsScope(), store = H.get(scope), ui = __impHsUi(store);
+            var TYPES = H.types(scope), ally = scope === 'ally';
             var now = Math.round(Date.now() / 60000);
             var S = __impHsSeries(store, ui, now);
             store.ui = ui;   // couleurs attribuées, gardées pour la prochaine fois
             var busy = H.isFetching(), last = null, n = 0;
-            if (store.me) H.TYPES.forEach(function(t) {
+            if (store.me) TYPES.forEach(function(t) {
                 var pts = store.series[t[0]] && store.series[t[0]][store.me.id];
                 if (pts && pts.length) { n++; last = Math.max(last || 0, pts[pts.length - 1][0]); }
             });
-            var head = '<div class="imp-hs-head"><h3>Classements' + (store.me ? ' · ' + __impEsc(store.me.name) : '') + '</h3>' +
-                '<span class="imp-hs-muted">' + n + ' / ' + H.TYPES.length + ' relevés' + (last ? ' · dernier ' + __impHsAge(now - last) : '') + '</span>' +
+            var scopeBtn = function(v, txt) { return '<a href="javascript:void(0)" class="imp-hs-btn imp-hs-scope' + (scope === v ? ' on' : '') + '" data-scope="' + v + '">' + txt + '</a>'; };
+            var members = ally && store.me ? (function() {
+                var pts = store.series.score && store.series.score[store.me.id], lp = pts && pts[pts.length - 1];
+                var m = (lp && lp[3] != null) ? lp[3] : store.me.members;
+                return m != null ? ' <span class="imp-hs-muted">(' + m + ' membres)</span>' : '';
+            })() : '';
+            var head = '<div class="imp-hs-head"><span class="imp-hs-grp">' + scopeBtn('player', 'Joueur') + scopeBtn('ally', 'Alliance') + '</span>' +
+                '<h3>' + (ally ? 'Classements de l’alliance' : 'Classements') + (store.me ? ' · ' + __impEsc(store.me.name) : '') + members + '</h3>' +
+                '<span class="imp-hs-muted">' + n + ' / ' + TYPES.length + ' relevés' + (last ? ' · dernier ' + __impHsAge(now - last) : '') + '</span>' +
                 '<a href="javascript:void(0)" class="imp-hs-btn imp-hs-action imp-hs-fetch' + (busy ? ' on' : '') + '">⟳ Tout relever</a>' +
                 '<span class="imp-hs-progress imp-hs-muted">' + (busy ? 'Relevé ' + busy.done + ' / ' + busy.total + '…' : __impEsc(window.__impHsLastFetch || '')) + '</span>' +
                 '<a href="javascript:void(0)" class="imp-hs-btn imp-hs-csv" style="margin-left:auto">⤓ Export CSV</a></div>';
             if (!store.me) {
                 return '<tbody><tr><td><div class="imp-hs-wrap">' + head +
-                    '<div class="imp-hs-empty">Aucun classement relevé pour l’instant.<br>Clique sur « Tout relever », ou ouvre le Classement dans le jeu : chaque page vue est enregistrée.</div></div></td></tr></tbody>';
+                    '<div class="imp-hs-empty">Aucun classement ' + (ally ? 'd’alliance ' : '') + 'relevé pour l’instant.<br>Clique sur « Tout relever », ou ouvre le ' +
+                    (ally ? 'Classement de l’alliance' : 'Classement') + ' dans le jeu : chaque page vue est enregistrée.</div></div></td></tr></tbody>';
             }
             return '<tbody><tr><td><div class="imp-hs-wrap">' + head +
                 __impHsRecap(store, ui, now, S) +
@@ -563,7 +593,7 @@
                 __impHsRivals(store, ui, now) +
                 '<div class="imp-hs-foot">Coche jusqu’à 8 classements dans le tableau pour les comparer : à plusieurs, les points passent en indice (100 = premier relevé de la période). ' +
                 'Tendance : droite des moindres carrés sur la période, prolongée en pointillés. * : depuis le premier relevé, l’historique étant plus court. Devant / derrière moi : écart et délai de croisement au rythme des 7 derniers jours (↗ tu le dépasses, ⚠ il te dépasse). ' +
-                'Le jeu ne montre que 50 joueurs autour de ton rang : un rival plus loin n’est pas relevé. Voisins gardés 30 jours ; toi, tes rivaux et ton alliance, sans limite (1 point par jour au-delà de 30 jours).</div>' +
+                '« Tout relever » lit aussi les 14 classements d’alliance (page de 50 où se trouve ton alliance). Le jeu ne montre que 50 joueurs autour de ton rang : un rival plus loin n’est pas relevé. Voisins gardés 30 jours ; toi, tes rivaux et ton alliance, sans limite (1 point par jour au-delà de 30 jours).</div>' +
                 '</div></td></tr></tbody>';
         }
 
@@ -589,22 +619,24 @@
                 IkaTools.EmpireData.Highscore.registerChangedHandler(function(info) {
                     if (!info || !info.type || IkaTools.EmpireData.Highscore.isFetching()) return;
                     setTimeout(function() {
-                        var $c = $('#highscore #tab_highscore .content').first();
+                        var $c = $(info.scope === 'ally' ? '#tab_highscoreAlly .content' : '#tab_highscore .content').first();
                         if (!$c.length) return;
                         __impHsInjectCSS();
                         $c.find('.imp-hs-banner').remove();
-                        var store = IkaTools.EmpireData.Highscore.get(), now = Math.round(Date.now() / 60000);
+                        var store = IkaTools.EmpireData.Highscore.get(info.scope), now = Math.round(Date.now() / 60000);
                         var st = info.own ? __impHsStats(store, info.type, now) : null, txt = '';
                         if (st) {
                             txt = 'rang ' + __impFmt(st.rank) + (st.d1 && st.d1.rank ? (st.d1.rank > 0 ? ' (▲ ' + st.d1.rank : ' (▼ ' + (-st.d1.rank)) + ' en 24 h)' : '');
                             if (st.ahead && st.ahead.v && st.ahead.v.eta != null) txt += ' · dépassement du suivant ' + __impHsEta(st.ahead.v.eta);
-                        } else txt = info.added ? info.added + ' joueur(s) suivi(s) relevé(s)' : 'aucun joueur suivi sur cette page';
+                        } else txt = info.scope === 'ally' ? 'ton alliance n’est pas sur cette page'
+                                   : info.added ? info.added + ' joueur(s) suivi(s) relevé(s)' : 'aucun joueur suivi sur cette page';
                         var $b = $('<div class="imp-hs-banner">📈 Imperator : ' + __impEsc(info.label || info.type) + ' enregistré — ' + txt +
                                    ' · <a class="imp-hs-open">Voir l’évolution</a></div>');
                         $b.find('.imp-hs-open').on('click', function() {
-                            var H = IkaTools.EmpireData.Highscore, s = H.get(), ui = __impHsUi(s);
+                            var H = IkaTools.EmpireData.Highscore, s = H.get(info.scope), ui = __impHsUi(s);
                             if (ui.cats.indexOf(info.type) < 0) ui.cats = [info.type];
-                            H.saveUi(ui);
+                            H.saveUi(ui, info.scope);
+                            var pu = __impHsUi(H.get()); pu.scope = info.scope; H.saveUi(pu);
                             impPopup();
                             if (window.ImperatorOpenClassement) window.ImperatorOpenClassement();
                         });

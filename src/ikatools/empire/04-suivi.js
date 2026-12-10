@@ -542,6 +542,8 @@
                             processWorkshopView(templateData); // v3.25 : atelier
                         } else if (view == 'highscore') {
                             processHighscoreView(viewHtml); // v3.29 : classements
+                        } else if (view == 'highscoreAlly') {
+                            processHighscoreView(viewHtml, 'ally'); // v3.30 : classement d'alliance
                         }
 
                         if (unsafeWindow.ikariam && unsafeWindow.ikariam.templateView) {

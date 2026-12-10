@@ -32,13 +32,15 @@
                 getUnitUpkeep: getUnitUpkeep, // v3.28
                 Highscore: { // v3.29 : classements
                     TYPES: HIGHSCORE_TYPES,
+                    ALLY_TYPES: HIGHSCORE_ALLY_TYPES, // v3.30
+                    types: function(scope) { return scope === 'ally' ? HIGHSCORE_ALLY_TYPES : HIGHSCORE_TYPES; },
                     get: getHighscoreData,
                     registerChangedHandler: registerHighscoreChangedHandler,
                     fetchAll: fetchAllHighscores,
                     isFetching: isFetchingHighscores,
                     setPinned: setHighscorePinned,
                     saveUi: saveHighscoreUi,
-                    csv: function() { return highscoreCsv(getHighscoreData()); },
+                    csv: function() { return highscoreCsv(getHighscoreData(), getHighscoreData('ally')); },
                 },
 
                 Espionage:Espionage,

@@ -2,6 +2,12 @@
 
 Tiré des lignes `@history` du script. Les liens d'installation de chaque version sont dans le README.
 
+## 3.30
+- Onglet Classement : **classement d'alliance** suivi (14 classements du jeu, dont « Moyenne de points »), avec les mêmes tableau, courbes, tendances et projections. Bouton **Joueur / Alliance** en haut de l'onglet ; nombre de membres affiché.
+- Lecture de la vue « Classement de l'alliance » à chaque ouverture ; « Tout relever » lit aussi les 14 classements d'alliance (page de 50 où se trouve ton alliance).
+- Alliances épinglées comme les rivaux ; une alliance ou un joueur épinglé présent sur la dernière page est « suivi à partir du prochain relevé ».
+- Export CSV : joueurs et alliances (colonnes Portée et Membres).
+
 ## 3.29
 - Nouvel onglet **Classement** : suivi des 14 classements du jeu (rang et points exacts). Chaque page de classement ouverte dans le jeu est enregistrée ; le bouton « Tout relever » lit les classements à mettre à jour (plus de 30 min), un toutes les 2 s, et reporte le jeton d'action renvoyé par le jeu.
 - Tableau récapitulatif, qui sert de sélecteur : rang et variation sur 24 h / 7 j, points et gain sur 24 h / 7 j / 30 j (« * » : depuis le premier relevé), joueur devant et derrière avec l'écart et le délai de dépassement au rythme des 7 derniers jours.
