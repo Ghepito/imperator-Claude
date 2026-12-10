@@ -6,9 +6,10 @@
             var dashboardTab = makeDashboardTab();
             var chantiersTab = makeChantiersTab();
             var boissonsTab = makeBoissonsTab();
+            var classementTab = makeClassementTab(); // v3.29
 
             var tabPane = new IkaTools.UI.TabPane(
-                [resourceTab, buildingsTab, militaryTab, espionageTab, dashboardTab, chantiersTab, boissonsTab],
+                [resourceTab, buildingsTab, militaryTab, espionageTab, dashboardTab, chantiersTab, boissonsTab, classementTab],
                 {
                     tabActivatedCallback: function() {
                         IkaTools.UI.resizePopup();
@@ -64,6 +65,14 @@
                 popup.display(true);
                 boissonsTab.activate();
                 if (window.__impBoissonsRedraw) window.__impBoissonsRedraw();
+                resizeImperatorWindow();
+            };
+
+
+              window.ImperatorOpenClassement = function () { // v3.29
+                popup.display(true);
+                classementTab.activate();
+                if (window.__impClassementRedraw) window.__impClassementRedraw();
                 resizeImperatorWindow();
             };
 
@@ -133,6 +142,7 @@
         //PARTIE OPTIMISEE
 
         _impPopupProvider = makePopup; // v2.41
+        __impInstallHighscoreBanner(); // v3.29 : bandeau dans la fenêtre Classement du jeu
 
         const menuImageUrl = '/cdn/all/both/friends/citymenu.png';
 

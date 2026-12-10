@@ -30,6 +30,16 @@
                 getShipCapacity: getShipCapacity, // v3.25
                 consolidateWorkshopLevels: consolidateWorkshopLevels, // v3.27
                 getUnitUpkeep: getUnitUpkeep, // v3.28
+                Highscore: { // v3.29 : classements
+                    TYPES: HIGHSCORE_TYPES,
+                    get: getHighscoreData,
+                    registerChangedHandler: registerHighscoreChangedHandler,
+                    fetchAll: fetchAllHighscores,
+                    isFetching: isFetchingHighscores,
+                    setPinned: setHighscorePinned,
+                    saveUi: saveHighscoreUi,
+                    csv: function() { return highscoreCsv(getHighscoreData()); },
+                },
 
                 Espionage:Espionage,
             };

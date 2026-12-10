@@ -27,6 +27,7 @@ ikatools/empire/parseurs/amelioration.js
 ikatools/empire/parseurs/aide-batiments.js
 ikatools/empire/parseurs/atelier.js
 ikatools/empire/parseurs/conseiller-militaire.js
+ikatools/empire/parseurs/classement.js
 ikatools/empire/04-suivi.js
 ikatools/espionnage.js
 ikatools/empire/98-retour.js
@@ -52,6 +53,7 @@ imperator/onglets/armee.js
 imperator/onglets/espionnage.js
 imperator/onglets/chantiers.js
 imperator/onglets/boissons.js
+imperator/onglets/classement.js
 imperator/onglets/99-popup-menu.js
 imperator/onglets/zz-fermeture.js
 imperator/initialisation.js

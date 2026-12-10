@@ -1,6 +1,6 @@
 // ==UserScript==
-// @name           Imperator v3.28
-// @version        3.28
+// @name           Imperator v3.29
+// @version        3.29
 // @namespace      Laurent / aubergineanodyne
 // @description    Overview tables for Ikariam 0.5.0+ desktop versions in the style of Ikariam Empire Board or Ikariam ExMachina.  Rule your empire with ease!
 // @author         AubergineAnodyne (Turkish translation edit by tuncayerguden)
@@ -19,6 +19,7 @@
 // @include        https://s*.ikariam.gameforge.com/*
 // @require        https://ajax.googleapis.com/ajax/libs/jquery/1.11.1/jquery.min.js
 //
+// @history        3.29 Onglet Classement : suivi des 14 classements (rang et points relevés a chaque ouverture du classement ou par le bouton Tout relever), tableau recapitulatif servant de selecteur, courbes en points, indice 100 ou rang, tendance lineaire prolongee, delai de depassement du joueur devant et derriere, rivaux epingles et membres de l'alliance, export CSV. Bandeau dans la fenetre Classement du jeu.
 // @history        3.28 Onglet Armee : cout horaire de l'armee et de la flotte de chaque ville sous son nom, total au pied de la colonne. Entretien de base de chaque unite (lu a la Caserne et au Chantier naval), reductions lues dans le Bilan (Couts basiques : Recherche, gouvernement) ; avant lecture du Bilan, cout de base signale par un signe environ.
 // @history        3.27.1 Ligne Atelier de l'onglet Armee : bonus ecrits +65/+50 sur une seule ligne (plus de coupure en deux lignes dans les colonnes etroites du jeu), etiquette Atelier sur une ligne.
 // @history        3.27 Atelier controle a la Caserne et au Chantier naval : les infobulles des ameliorations (nom et niveau) confirment les niveaux lus, enregistrent une amelioration terminee dont le bonus est connu (fin de la pastille en cours) et signalent Atelier a relire si un niveau plus haut apparait. Fiche : la ligne Prochain n'est plus affichee pour l'amelioration deja en cours.

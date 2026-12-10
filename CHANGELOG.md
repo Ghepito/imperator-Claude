@@ -2,6 +2,14 @@
 
 Tiré des lignes `@history` du script. Les liens d'installation de chaque version sont dans le README.
 
+## 3.29
+- Nouvel onglet **Classement** : suivi des 14 classements du jeu (rang et points exacts). Chaque page de classement ouverte dans le jeu est enregistrée ; le bouton « Tout relever » lit les classements à mettre à jour (plus de 30 min), un toutes les 2 s, et reporte le jeton d'action renvoyé par le jeu.
+- Tableau récapitulatif, qui sert de sélecteur : rang et variation sur 24 h / 7 j, points et gain sur 24 h / 7 j / 30 j (« * » : depuis le premier relevé), joueur devant et derrière avec l'écart et le délai de dépassement au rythme des 7 derniers jours.
+- Graphique en courbes : points (un classement), indice 100 (plusieurs classements, jusqu'à 8) ou rang (1er en haut) ; périodes 24 h à Tout ; tendance linéaire prolongée en projection ; survol avec la valeur de chaque courbe. Couleurs attachées au classement ou au joueur.
+- Rivaux épinglés (choisis parmi les joueurs de la dernière page lue) et membres de l'alliance : courbes et tableau des croisements.
+- Export CSV de tout l'historique. Bandeau « relevé enregistré » dans la fenêtre Classement du jeu, avec un lien vers l'onglet.
+- Historique : toi, tes rivaux et ton alliance sans limite (1 point par jour au-delà de 30 jours) ; voisins (±3 rangs) gardés 30 jours.
+
 ## 3.28
 - Onglet Armée : sous le nom de chaque ville, coût horaire en or de son armée et de sa flotte (unités présentes et en mouvement) ; au pied de la colonne, le coût total. L'infobulle détaille troupes / flotte, les réductions et, pour le total, la valeur du Bilan.
 - Entretien de base de chaque unité connu d'office (valeurs de la Caserne et du Chantier naval) et relu à chaque passage ; réductions (recherche, forme de gouvernement) lues dans le tableau « Coûts basiques » du Bilan. Tant que le Bilan n'a pas été lu, le coût est affiché avant réductions, précédé de « ≈ ».

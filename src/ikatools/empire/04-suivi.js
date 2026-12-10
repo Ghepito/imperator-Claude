@@ -540,6 +540,8 @@
                             processBuildingDetailView(viewHtml); // v2.31 : aide des bâtiments
                         } else if (view == 'workshop') {
                             processWorkshopView(templateData); // v3.25 : atelier
+                        } else if (view == 'highscore') {
+                            processHighscoreView(viewHtml); // v3.29 : classements
                         }
 
                         if (unsafeWindow.ikariam && unsafeWindow.ikariam.templateView) {
