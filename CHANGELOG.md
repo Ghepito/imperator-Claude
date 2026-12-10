@@ -2,6 +2,9 @@
 
 Tiré des lignes `@history` du script. Les liens d'installation de chaque version sont dans le README.
 
+## 3.31
+- Classement : **« Tout relever » ne provoque plus de déconnexion.** Les v3.29 et v3.30 envoyaient leurs propres requêtes (Tampermonkey) avec leur propre jeton d'action : le jeton du jeu se désynchronisait, d'où une erreur puis la déconnexion. Désormais le script fait afficher **par le jeu** chaque page de classement, l'une après l'autre, comme un changement de liste fait par le joueur, et passe à la suivante après la réponse du jeu (+ 2,5 s). Arrêt si le jeu ne répond pas en 15 s. L'onglet Classement se rouvre à la fin.
+
 ## 3.30
 - Onglet Classement : **classement d'alliance** suivi (14 classements du jeu, dont « Moyenne de points »), avec les mêmes tableau, courbes, tendances et projections. Bouton **Joueur / Alliance** en haut de l'onglet ; nombre de membres affiché.
 - Lecture de la vue « Classement de l'alliance » à chaque ouverture ; « Tout relever » lit aussi les 14 classements d'alliance (page de 50 où se trouve ton alliance).

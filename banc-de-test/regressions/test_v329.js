@@ -17,8 +17,8 @@ function Value(k, d) { this.data = JSON.parse(JSON.stringify(d)); this.saves = 0
 Value.prototype = { get() { return this.data; }, load() {}, save() { this.saves++; }, saveSoon() {} };
 const Utils = { iterateIkariamAjaxResponse: (r, f) => r.forEach((it, i) => f(i, it[0], it[1])) };
 const Constants = { IkariamAjaxResponseType: { CHANGE_VIEW: 'changeView', UPDATE_GLOBAL_DATA: 'updateGlobalData' } };
-const D = new Function('$', 'Data', 'Utils', 'Constants', 'unsafeWindow', s.slice(a, b) +
-  'return { HIGHSCORE_TYPES, HIGHSCORE_ALLY_TYPES, parseHighscoreAllyHtml, parseHighscoreHtml, mergeHighscore, pruneHighscore, processHighscoreView, highscoreCsv, highscoreTypesToFetch, getHighscoreData, registerHighscoreChangedHandler, _impHsSyncToken, _impHsShort };')(
+const D = new Function('$', 'Data', 'Utils', 'Constants', 'unsafeWindow', 'View', s.slice(a, b) +
+  'return { HIGHSCORE_TYPES, HIGHSCORE_ALLY_TYPES, parseHighscoreAllyHtml, parseHighscoreHtml, mergeHighscore, pruneHighscore, processHighscoreView, highscoreCsv, highscoreTypesToFetch, getHighscoreData, registerHighscoreChangedHandler, _impHsShort };')(
   $, { Value }, Utils, Constants, { ikariam: { model: { actionRequest: 'old' } } });
 t('14 classements connus', D.HIGHSCORE_TYPES.length === 14);
 t('« 68,93M » → 68 930 000', D._impHsShort('68,93M') === 68930000);
@@ -78,11 +78,6 @@ st2.series.score = { '1': [[m0, 1, 1], [m0 + 100, 1, 2], [m0 + 200, 1, 3]], '5':
 D.pruneHighscore(st2, m0 + 40 * day);
 t('élagage : voisin de plus de 30 jours supprimé', !st2.series.score['5'] && !st2.players['5']);
 t('élagage : moi, plus de 30 jours → dernier point du jour', st2.series.score['1'].length === 1 && st2.series.score['1'][0][2] === 3);
-// Jeton
-const uw = { ikariam: { model: { actionRequest: 'old' } } };
-const D2 = new Function('$', 'Data', 'Utils', 'Constants', 'unsafeWindow', s.slice(a, b) + 'return { _impHsSyncToken };')($, { Value }, Utils, Constants, uw);
-D2._impHsSyncToken([['updateGlobalData', { actionRequest: 'neuf' }]]);
-t('jeton du jeu mis à jour après un relevé', uw.ikariam.model.actionRequest === 'neuf');
 // CSV
 const csv = D.highscoreCsv(st);
 t('CSV : en-tête, « ; », rôle', /^\ufeffDate;Portée;Classement;Nom;Alliance;Rang;Points;Membres;Suivi\r\n/.test(csv) && /;joueur;Total des points;Moi;T9;11;2600500;;moi/.test(csv) && /;Derriere;T7;12;\d+;;voisin/.test(csv), csv.slice(0, 200));

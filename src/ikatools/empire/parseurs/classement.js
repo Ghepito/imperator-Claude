@@ -208,6 +208,7 @@
                 V.save();
                 var info = { scope: scope === 'ally' ? 'ally' : 'player', type: parsed.type, label: parsed.label, added: added,
                              own: parsed.rows.some(function(r) { return r.own; }) };
+                if (_impHsBusy && _impHsBusy.onView) try { _impHsBusy.onView(info); } catch (e) {}
                 _impHsRaise(info);
                 return info;
             }
@@ -224,23 +225,6 @@
 
             function saveHighscoreUi(ui, scope) { var V = _impHsStore(scope); V.get().ui = ui; V.saveSoon(); }
 
-            function _impHsToken() {
-                try { var t = unsafeWindow.ikariam.model.actionRequest; if (t) return t; } catch (e) {}
-                return $('input[name="actionRequest"]').val() || '';
-            }
-
-            // Le jeu peut renvoyer un nouveau jeton : on le reporte partout pour que l'action
-            // suivante du joueur reste valide.
-            function _impHsSyncToken(ajax) {
-                Utils.iterateIkariamAjaxResponse(ajax || [], function(i, name, data) {
-                    if (name !== Constants.IkariamAjaxResponseType.UPDATE_GLOBAL_DATA || !data) return;
-                    var t = data.actionRequest;
-                    if (!t || typeof t !== 'string') return;
-                    try { unsafeWindow.ikariam.model.actionRequest = t; } catch (e) {}
-                    $('input[name="actionRequest"]').val(t);
-                });
-            }
-
             // Classements à relever : ceux dont le dernier point du joueur a plus de 30 min.
             function highscoreTypesToFetch(store, now, types) {
                 var me = store.me && store.me.id;
@@ -250,45 +234,48 @@
                 });
             }
 
-            // « Tout relever » : une page à la fois, 2 s d'écart. onProgress(done, total, type, ok)
+            // « Tout relever » (v3.31) : le script ne fait plus de requête à part (v3.29-v3.30 : requêtes
+            // Tampermonkey avec leur propre jeton d'action → jeton du jeu périmé, erreur puis déconnexion).
+            // Il fait afficher par le JEU chaque page de classement, l'une après l'autre, comme un clic du
+            // joueur : le jeu gère lui-même son jeton, et la page est lue au passage (processHighscoreView).
+            // Page suivante seulement après la réponse du jeu, + 2,5 s. onProgress(done, total, type, ok)
             function fetchAllHighscores(onProgress, onDone) {
                 if (_impHsBusy) return false;
                 var nowMin = Math.round(Date.now() / 60000);
                 var todo = highscoreTypesToFetch(highscoreData.get(), nowMin).map(function(t) { return { scope: 'player', type: t }; })
                     .concat(highscoreTypesToFetch(highscoreAllyData.get(), nowMin, HIGHSCORE_ALLY_TYPES).map(function(t) { return { scope: 'ally', type: t }; }));
-                var i = 0, okCount = 0, fails = 0;
+                var i = 0, okCount = 0, fails = 0, waiting = null, watchdog = null;
                 _impHsBusy = { total: todo.length, done: 0 };
                 function finish(stopped) {
+                    clearTimeout(watchdog); waiting = null;
                     _impHsBusy = null;
                     if (onDone) try { onDone({ total: todo.length, ok: okCount, stopped: !!stopped }); } catch (e) {}
                     _impHsRaise({ fetchDone: true });
                 }
+                function answered(job, info) {
+                    if (waiting !== job) return;
+                    waiting = null; clearTimeout(watchdog);
+                    var ok = !!(info && info.own);
+                    if (ok) okCount++; else fails++;
+                    if (_impHsBusy) _impHsBusy.done = i;
+                    if (onProgress) try { onProgress(i, todo.length, (job.scope === 'ally' ? 'alliance ' : '') + job.type, ok); } catch (e) {}
+                    if (!info) return finish(true);                    // le jeu n'a pas répondu : on arrête
+                    if (fails >= 2 && !okCount) return finish(true);
+                    setTimeout(next, 2500);
+                }
+                _impHsBusy.onView = function(info) {                  // appelé par processHighscoreView
+                    if (waiting && info && info.scope === waiting.scope && info.type === waiting.type) answered(waiting, info);
+                };
                 function next() {
+                    if (!_impHsBusy) return;
                     if (i >= todo.length) return finish(false);
-                    var job = todo[i++], type = job.type, answered = false, view = job.scope === 'ally' ? 'highscoreAlly' : 'highscore';
-                    var url = 'https://' + document.domain + '/index.php?view=' + view + '&highscoreType=' + encodeURIComponent(type) +
-                              '&offset=' + highscoreOffsetFor(job.scope, type) + (job.scope === 'ally' ? '&activeTab=tab_highscoreAlly' : '') +
-                              '&actionRequest=' + encodeURIComponent(_impHsToken()) + '&ajax=1';
-                    var watchdog = setTimeout(function() { answer(null); }, 20000);
-                    function answer(ajax) {
-                        if (answered) return;
-                        answered = true; clearTimeout(watchdog);
-                        var html = null;
-                        if (ajax) {
-                            _impHsSyncToken(ajax);
-                            Utils.iterateIkariamAjaxResponse(ajax, function(k, name, data) {
-                                if (name === Constants.IkariamAjaxResponseType.CHANGE_VIEW && data && data[0] === view) html = data[1];
-                            });
-                        }
-                        var info = html ? processHighscoreView(html, job.scope) : null;
-                        var ok = !!(info && info.own);
-                        if (ok) okCount++; else fails++;
-                        _impHsBusy && (_impHsBusy.done = i);
-                        if (onProgress) try { onProgress(i, todo.length, (job.scope === 'ally' ? 'alliance ' : '') + type, ok); } catch (e) {}
-                        if (fails >= 2 && !okCount) return finish(true);   // le jeu ne répond pas comme prévu : on arrête
-                        setTimeout(next, 2000);
-                    }
-                    Utils.backgroundFetchIkariamFullPage(url, function(resp, ajax) { answer(ajax); }, { method: 'GET' });
+                    var job = todo[i++];
+                    var url = job.scope === 'ally'
+                        ? '?view=highscoreAlly&activeTab=tab_highscoreAlly&highscoreType=' + encodeURIComponent(job.type) + '&offset=' + highscoreOffsetFor('ally', job.type)
+                        : '?view=highscore&activeTab=tab_highscore&highscoreType=' + encodeURIComponent(job.type) + '&offset=-1';
+                    waiting = job;
+                    watchdog = setTimeout(function() { answered(job, null); }, 15000);
+                    try { View.loadLocalIkariamUrl(url); } catch (e) { answered(job, null); }
                 }
                 if (!todo.length) { setTimeout(function() { finish(false); }, 0); return true; }
                 next();

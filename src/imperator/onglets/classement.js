@@ -545,6 +545,8 @@
                   }, function(r) {
                       window.__impHsLastFetch = r.stopped ? 'Relevé interrompu : le jeu n’a pas renvoyé de classement.'
                           : r.total ? r.ok + ' classement(s) relevé(s).' : 'Tout est déjà à jour (relevés de moins de 30 min).';
+                      // v3.31 : le jeu a affiché ses pages de classement par-dessus ; on revient à l'onglet.
+                      setTimeout(function() { try { impPopup(); if (window.ImperatorOpenClassement) window.ImperatorOpenClassement(); } catch (e) {} }, 800);
                       if (window.__impClassementRedraw) window.__impClassementRedraw();
                   });
                   if (started) { $(this).addClass('on'); $p.text('Relevé en cours…'); }
@@ -577,7 +579,7 @@
             var head = '<div class="imp-hs-head"><span class="imp-hs-grp">' + scopeBtn('player', 'Joueur') + scopeBtn('ally', 'Alliance') + '</span>' +
                 '<h3>' + (ally ? 'Classements de l’alliance' : 'Classements') + (store.me ? ' · ' + __impEsc(store.me.name) : '') + members + '</h3>' +
                 '<span class="imp-hs-muted">' + n + ' / ' + TYPES.length + ' relevés' + (last ? ' · dernier ' + __impHsAge(now - last) : '') + '</span>' +
-                '<a href="javascript:void(0)" class="imp-hs-btn imp-hs-action imp-hs-fetch' + (busy ? ' on' : '') + '">⟳ Tout relever</a>' +
+                '<a href="javascript:void(0)" class="imp-hs-btn imp-hs-action imp-hs-fetch' + (busy ? ' on' : '') + '" title="Le jeu affiche tour à tour chaque page de classement (joueur puis alliance), comme si tu changeais toi-même la liste ; l’onglet revient à la fin.">⟳ Tout relever</a>' +
                 '<span class="imp-hs-progress imp-hs-muted">' + (busy ? 'Relevé ' + busy.done + ' / ' + busy.total + '…' : __impEsc(window.__impHsLastFetch || '')) + '</span>' +
                 '<a href="javascript:void(0)" class="imp-hs-btn imp-hs-csv" style="margin-left:auto">⤓ Export CSV</a></div>';
             if (!store.me) {
@@ -593,7 +595,7 @@
                 __impHsRivals(store, ui, now) +
                 '<div class="imp-hs-foot">Coche jusqu’à 8 classements dans le tableau pour les comparer : à plusieurs, les points passent en indice (100 = premier relevé de la période). ' +
                 'Tendance : droite des moindres carrés sur la période, prolongée en pointillés. * : depuis le premier relevé, l’historique étant plus court. Devant / derrière moi : écart et délai de croisement au rythme des 7 derniers jours (↗ tu le dépasses, ⚠ il te dépasse). ' +
-                '« Tout relever » lit aussi les 14 classements d’alliance (page de 50 où se trouve ton alliance). Le jeu ne montre que 50 joueurs autour de ton rang : un rival plus loin n’est pas relevé. Voisins gardés 30 jours ; toi, tes rivaux et ton alliance, sans limite (1 point par jour au-delà de 30 jours).</div>' +
+                '« Tout relever » fait afficher par le jeu, l’une après l’autre, les pages de classement à mettre à jour (joueur puis alliance) ; l’onglet revient à la fin. Le jeu ne montre que 50 joueurs autour de ton rang : un rival plus loin n’est pas relevé. Voisins gardés 30 jours ; toi, tes rivaux et ton alliance, sans limite (1 point par jour au-delà de 30 jours).</div>' +
                 '</div></td></tr></tbody>';
         }
 

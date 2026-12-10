@@ -13,7 +13,7 @@ const a = s.indexOf('var HIGHSCORE_TYPES = ['), b = s.indexOf('// fin des classe
 function Value(k, d) { this.key = k; this.data = JSON.parse(JSON.stringify(d)); } Value.prototype = { get() { return this.data; }, load() {}, save() {}, saveSoon() {} };
 const Utils = { iterateIkariamAjaxResponse: (r, f) => r.forEach((it, i) => f(i, it[0], it[1])) };
 const Constants = { IkariamAjaxResponseType: { CHANGE_VIEW: 'changeView', UPDATE_GLOBAL_DATA: 'updateGlobalData' } };
-const D = new Function('$', 'Data', 'Utils', 'Constants', 'unsafeWindow', s.slice(a, b) +
+const D = new Function('$', 'Data', 'Utils', 'Constants', 'unsafeWindow', 'View', s.slice(a, b) +
   'return { HIGHSCORE_ALLY_TYPES, parseHighscoreAllyHtml, mergeHighscore, processHighscoreView, getHighscoreData, highscoreCsv, highscoreOffsetFor, highscoreTypesToFetch };')(
   $, { Value }, Utils, Constants, {});
 t('14 classements d\'alliance, codes du jeu', D.HIGHSCORE_ALLY_TYPES.length === 14 && D.HIGHSCORE_ALLY_TYPES[1][0] === 'avg_score' && D.HIGHSCORE_ALLY_TYPES[13][0] === 'piracyScore');
@@ -51,7 +51,7 @@ if (!ally.me) ally.me = { id: '56' };
 t('alliance au 64e rang : page 51-100 demandée', D.highscoreOffsetFor('ally', 'score') === 50);
 const csv = D.highscoreCsv({ me: null, players: {}, pinned: [], series: {}, labels: {} }, st2);
 t('CSV : ligne d\'alliance avec membres', /;alliance;Moyenne de points;Folie Douces;Fol;64;100000;40;mon alliance/.test(csv), csv);
-t('Tout relever : joueurs puis alliances', /highscoreTypesToFetch\(highscoreAllyData\.get\(\), nowMin, HIGHSCORE_ALLY_TYPES\)/.test(s) && /'&activeTab=tab_highscoreAlly'/.test(s));
+t('Tout relever : joueurs puis alliances', /highscoreTypesToFetch\(highscoreAllyData\.get\(\), nowMin, HIGHSCORE_ALLY_TYPES\)/.test(s) && /view=highscoreAlly&activeTab=tab_highscoreAlly/.test(s));
 t('branché sur la vue highscoreAlly', /view == 'highscoreAlly'\) \{\s*processHighscoreView\(viewHtml, 'ally'\)/.test(s));
 // Onglet : portée alliance
 const ta = s.indexOf('var __IMP_HS_PALETTE'), tb = s.indexOf('function __impHsInjectCSS()');

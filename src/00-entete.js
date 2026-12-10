@@ -1,6 +1,6 @@
 // ==UserScript==
-// @name           Imperator v3.30
-// @version        3.30
+// @name           Imperator v3.31
+// @version        3.31
 // @namespace      Laurent / aubergineanodyne
 // @description    Overview tables for Ikariam 0.5.0+ desktop versions in the style of Ikariam Empire Board or Ikariam ExMachina.  Rule your empire with ease!
 // @author         AubergineAnodyne (Turkish translation edit by tuncayerguden)
@@ -19,6 +19,7 @@
 // @include        https://s*.ikariam.gameforge.com/*
 // @require        https://ajax.googleapis.com/ajax/libs/jquery/1.11.1/jquery.min.js
 //
+// @history        3.31 Classement : Tout relever ne fait plus de requete Tampermonkey a part (jeton d'action desynchronise, erreur puis deconnexion du jeu) ; il fait afficher par le jeu chaque page de classement l'une apres l'autre, comme un clic du joueur, et passe a la suivante apres la reponse du jeu (2,5 s). Arret si le jeu ne repond pas en 15 s.
 // @history        3.30 Onglet Classement : classement d'alliance suivi (14 classements, membres, moyenne de points) avec les memes courbes, tendances et projections ; bouton Joueur / Alliance ; Tout relever lit aussi les classements d'alliance ; export CSV avec les deux.
 // @history        3.29 Onglet Classement : suivi des 14 classements (rang et points relevés a chaque ouverture du classement ou par le bouton Tout relever), tableau recapitulatif servant de selecteur, courbes en points, indice 100 ou rang, tendance lineaire prolongee, delai de depassement du joueur devant et derriere, rivaux epingles et membres de l'alliance, export CSV. Bandeau dans la fenetre Classement du jeu.
 // @history        3.28 Onglet Armee : cout horaire de l'armee et de la flotte de chaque ville sous son nom, total au pied de la colonne. Entretien de base de chaque unite (lu a la Caserne et au Chantier naval), reductions lues dans le Bilan (Couts basiques : Recherche, gouvernement) ; avant lecture du Bilan, cout de base signale par un signe environ.
