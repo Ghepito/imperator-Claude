@@ -69,6 +69,7 @@ comme ci-dessus si Tampermonkey ne l'intercepte pas).
 
 | Version | Installer | Code |
 |---|---|---|
+| v3.31 | [installer](https://github.com/Ghepito/imperator-Claude/raw/a7c7142d545568f34cb84f2c9cb3fdcb58d1dce2/Imperator.user.js) | [voir le code](https://github.com/Ghepito/imperator-Claude/blob/a7c7142d545568f34cb84f2c9cb3fdcb58d1dce2/Imperator.user.js) |
 | v3.30 | [installer](https://github.com/Ghepito/imperator-Claude/raw/1e7aed6efbd69a6e74efaa4acb476379e9d48c7f/Imperator.user.js) | [voir le code](https://github.com/Ghepito/imperator-Claude/blob/1e7aed6efbd69a6e74efaa4acb476379e9d48c7f/Imperator.user.js) |
 | v3.29 | [installer](https://github.com/Ghepito/imperator-Claude/raw/0fe78f9accf2188d2ddcf5daaa6e2f1f9781d523/Imperator.user.js) | [voir le code](https://github.com/Ghepito/imperator-Claude/blob/0fe78f9accf2188d2ddcf5daaa6e2f1f9781d523/Imperator.user.js) |
 | v3.28 | [installer](https://github.com/Ghepito/imperator-Claude/raw/eb8a0c2df9b228168517e15d3bdd1fbfaf608650/Imperator.user.js) | [voir le code](https://github.com/Ghepito/imperator-Claude/blob/eb8a0c2df9b228168517e15d3bdd1fbfaf608650/Imperator.user.js) |
