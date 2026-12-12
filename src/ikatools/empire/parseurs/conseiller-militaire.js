@@ -172,8 +172,13 @@
                             if (!mv) return;
                             if (mv.getId() < 0) estimates.push(mv); else known[String(mv.getId())] = mv;
                         });
+                        var speedFor = {}; // v3.32 : profil de vitesse (Poséidon) repris du mouvement déjà connu
+                        function keepSpeed(p, mv) {
+                            if (!speedFor[p.eventId] && mv && mv._hasSpeed && mv._hasSpeed()) speedFor[p.eventId] = $.extend({}, mv._speed);
+                        }
                         function takeUnits(p) {
                             var k = known[String(p.eventId)];
+                            keepSpeed(p, k);
                             if (k && unitsCount(k) > 0) return k.getUnits();
                             for (var i = 0; i < estimates.length; i++) {
                                 var e = estimates[i];
@@ -181,6 +186,7 @@
                                     String(e.getOriginCityId()) === String(p.originCityId) &&
                                     String(e.getTargetCityId()) === String(p.targetCityId)) {
                                     estimates[i] = null; // une estimation ne sert qu'une fois
+                                    keepSpeed(p, e);
                                     return e.getUnits();
                                 }
                             }
@@ -223,6 +229,16 @@
                                 p.originCityId, p.targetCityId,
                                 0, unitsFor[p.eventId] || new MilitaryUnits(), p.resources, 0
                             );
+                            // v3.32 : profil de vitesse : celui de l'envoi s'il est connu, calé sur l'heure exacte
+                            // du jeu ; une fin de Poséidon ultérieure pourra encore être appliquée.
+                            if (speedFor[p.eventId]) {
+                                mv._speed = speedFor[p.eventId];
+                                mv._etaUnknown = false;
+                            }
+                            if (mv._hasSpeed && mv._hasSpeed()) {
+                                if (mv.getStage() == Constants.Movements.Stage.EN_ROUTE) mv._anchorSpeedTo(p.completion);
+                                else if (mv.getStage() == Constants.Movements.Stage.LOADING) mv.transportTime = mv._speed.dW;
+                            }
                             civ._updateMovement(mv, changes);
                         });
                         if (toDrop.length) console.log('[Imperator] Conseiller militaire : ' + toDrop.length +

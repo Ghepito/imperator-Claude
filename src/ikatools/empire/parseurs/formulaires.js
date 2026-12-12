@@ -1,3 +1,50 @@
+            // v3.32 : lit, dans la page du formulaire Transporter, ce que le jeu utilise pour la durée :
+            // transportConfig (bonus du monde, du gouvernement, de l'Archive, Poséidon, distance, file du port,
+            // vitesse de chargement) et les curseurs (tirant d'eau, Triton, navires de charge).
+            // Renvoie { depart, profile: { depart:null, dW, dN, until }, params, poseidonEffect } ou null.
+            function readTransportSpeed(win, totalResources, gameNow) {
+                var cfg = win && win.transportConfig;
+                if (!cfg || !(Number(cfg.distance) >= 0) || !(Number(cfg.fleetJourneyTime) > 0)) return null;
+                var ctl = win.journeyDurationTriton || {};
+                var draft = win.transporterDraft || {}, count = win.transporterCount || {};
+                var num = function(v, d) { var n = parseFloat(v); return isFinite(n) ? n : d; };
+                var p = {
+                    distance: num(cfg.distance, 0),
+                    transporterSpeed: num(ctl.transporterSpeed, num(cfg.transporterSpeed, 60)),
+                    worldBonus: num(ctl.worldBonus, num(cfg.worldBonus, 1)),
+                    governmentBonus: num(cfg.governmentBonus, 1),
+                    freighterModifier: (num(draft.freighters, 0) > 0 && num(count.selectedFreighters, 0) > 0) ? 1 / 20 : 1,
+                    triton: num(ctl.tritonInjectorLevel, num(cfg.tritonInjectorLevel, 0)),
+                    archiveBonus: num(ctl.marineChartArchiveBonus, num(cfg.marineChartArchiveBonus, 1)),
+                    fleetJourneyTime: num(cfg.fleetJourneyTime, 72000),
+                    minimum: num(ctl.minimumJourneyDuration, num(cfg.minimumJourneyDuration, 0))
+                };
+                var poseidon = Math.max(0, num(cfg.poseidonEffect, 0));
+                var ms = Constants.Time.MILLIS_PER_SECOND;
+                var dW = journeySeconds(p, poseidon);
+                // La durée calculée par le jeu fait foi si elle est là (mêmes entrées, même formule)
+                var gameDur = num(ctl.journeyDuration, NaN);
+                if (gameDur > 0 && Math.abs(gameDur - dW) > 2) {
+                    console.log('[Imperator] Transport : durée du jeu ' + gameDur + ' s, calculée ' + dW + ' s');
+                    dW = gameDur;
+                }
+                var dN = Math.max(dW, journeySeconds(p, 0));
+                // Départ : navires libres (file du port, heure serveur en s) + chargement
+                var loadingSpeed = num(cfg.loadingSpeed, 0);
+                var loading = (cfg.needsLoading !== 0 && loadingSpeed > 0) ? Math.ceil((totalResources || 0) / loadingSpeed) : 0;
+                var queue = num(cfg.queueTime, 0) * ms;
+                if (!(queue > 0) || Math.abs(queue - gameNow) > 7 * 86400000) queue = gameNow;   // valeur douteuse
+                var depart = Math.max(queue, gameNow) + loading * ms;
+                return {
+                    depart: depart,
+                    profile: { depart: null, dW: dW * ms, dN: dN * ms, until: null },
+                    poseidonEffect: poseidon,
+                    params: { worldBonus: p.worldBonus, governmentBonus: p.governmentBonus,
+                              fleetJourneyTime: p.fleetJourneyTime, minimum: p.minimum,
+                              baseSpeed: num(cfg.transporterSpeed, 60), archiveBonus: p.archiveBonus }
+                };
+            }
+
 
             function processTransportForm(form) {
                 var city = View.getCurrentCity();
@@ -30,6 +77,13 @@
                 var loadingCompletion = View.gameTimeNow() +
                     (totalResources / city.getLoadingSpeed() * Constants.Time.MILLIS_PER_SECOND);
 
+                // v3.32 : réglages du jeu pour ce trajet (bonus, Poséidon, tirant d'eau, Triton, file du port)
+                var speed = null;
+                try {
+                    speed = readTransportSpeed(unsafeWindow, totalResources, View.gameTimeNow());
+                } catch (eSpeed) { console.warn('[Imperator] Lecture du formulaire de transport échouée', eSpeed); }
+                if (speed) loadingCompletion = speed.depart;
+
                 var movement = new Movement(
                     -(new Date().getTime()),
                     'own',
@@ -44,12 +98,29 @@
                     // TODO: transport time for towns other than one's that are tracked
                 );
 
+                if (speed) {
+                    // Le constructeur a pu passer le mouvement en route (chargement nul) avec une estimation :
+                    // on repart du départ réel avec le profil exact.
+                    movement.stage = Constants.Movements.Stage.LOADING;
+                    movement.completionTime = speed.depart;
+                    movement._speed = speed.profile;
+                    movement._etaUnknown = false;
+                    movement.transportTime = speed.profile.dW;
+                }
+
                 View.registerNextIkariamAjaxRequestCallback(function saveTransportData(response) {
                     Utils.iterateIkariamAjaxResponse(response,
                                                      function lookForSuccessFeedback(index, name, data) {
                         if (name == Constants.IkariamAjaxResponseType.PROVIDE_FEEDBACK &&
                             data[0].type == 10) {
                             var changes = [];
+                            if (speed) {   // v3.32
+                                var civ = getCivilizationData();
+                                civ._updateTransportParams(city.getId(), speed.params);
+                                civ._updatePoseidon(speed.poseidonEffect, null, changes);
+                                // Fin du Poséidon du départ (connue par le Temple), sinon tout le trajet
+                                if (movement._speed.dN > movement._speed.dW) movement._speed.until = currentPoseidon().until;
+                            }
                             getCivilizationData()._updateMovement(movement, changes);
                             raiseMovementsChanged(changes);
                         }

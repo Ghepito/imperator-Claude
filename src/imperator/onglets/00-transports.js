@@ -240,7 +240,7 @@
                 var o=src[i], av=Math.floor(o.surplus/CAP); if (av<=0) continue;
                 var take=Math.min(av,remShips), qty=take*CAP;
                 var ls=0; try{ls=o.city.getLoadingSpeed();}catch(x){}
-                var tms=0; try{tms=IkaTools.EmpireData.calculateTravelTime(o.city.getIslandCoordinates(),targetCoords,null,true);}catch(x){}
+                var tms=0; try{tms=IkaTools.EmpireData.calculateTravelTime(o.city.getIslandCoordinates(),targetCoords,null,true,o.city.getId());}catch(x){}
                 var loadMin=(ls>0)?((qty/ls)/60):0, travelMin=tms/60000;
                 used.push({ name:(o.city.getName?o.city.getName():''), ships:take, qty:qty, loadMin:loadMin, travelMin:travelMin, dist:o.dist });
                 total+=take; remShips-=take;
@@ -264,7 +264,7 @@
             for (var i=0;i<src.length && rem>0;i++){
                 var o=src[i], take=Math.min(o.ca,rem), qty=take*CAPc;
                 var ls=0; try{ls=o.city.getLoadingSpeed();}catch(x){}
-                var tms=0; try{tms=IkaTools.EmpireData.calculateTravelTime(o.city.getIslandCoordinates(),targetCoords,null,true);}catch(x){}
+                var tms=0; try{tms=IkaTools.EmpireData.calculateTravelTime(o.city.getIslandCoordinates(),targetCoords,null,true,o.city.getId());}catch(x){}
                 var loadMin=(ls>0)?((qty/ls)/60):0, travelMin=(tms/60000)*RATIO, arr=loadMin+travelMin;
                 used.push({ name:(o.city.getName?o.city.getName():''), ca:take, qty:qty, dist:o.dist });
                 if (arr>maxArr) maxArr=arr; rem-=take;

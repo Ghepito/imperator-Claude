@@ -340,8 +340,40 @@
                         store[city.getIslandId()] = m;
                         islandMiracleData.saveAsync();
                         raiseShrineChanged();   // la barre des bénédictions se redessine
+                        if (IMP_POSEIDON_RE.test(m.name)) applyPoseidonFromTemples(store);   // v3.32
                     }
                 } catch (eMir) {}
+            }
+
+            // v3.32 : Poséidon vaut pour tous les transports du joueur, quelle que soit l'île de départ.
+            // Synthèse de ses Temples : actif si l'un d'eux l'est (niveau et fin les plus hauts), sinon terminé.
+            var IMP_POSEIDON_RE = /Pos[eé]idon/i;
+            var IMP_POSEIDON_EFFECT = [0, 0.1, 0.3, 0.5, 0.7, 1.0];
+            function poseidonFromTemples(store, nowLocal) {
+                var found = false, level = 0, end = 0;
+                $.each(store || {}, function(islandId, m) {
+                    if (!m || !IMP_POSEIDON_RE.test(m.name || '')) return;
+                    found = true;
+                    if (m.activeEnd && m.activeEnd > nowLocal) {
+                        level = Math.max(level, m.level || 0);
+                        end = Math.max(end, m.activeEnd);
+                    }
+                });
+                if (!found) return null;
+                if (!end) return { effect: 0, endLocal: null };
+                // Niveau illisible : effet inconnu, on suppose le maximum (le formulaire d'envoi donnera le vrai)
+                return { effect: IMP_POSEIDON_EFFECT[level] || 1, endLocal: end };
+            }
+            function applyPoseidonFromTemples(store) {
+                var nowLocal = Date.now();
+                var po = poseidonFromTemples(store, nowLocal);
+                if (!po) return;
+                var civ = getCivilizationData(), changes = [];
+                // Heures du Temple : locales ; mouvements : heure du jeu
+                var until = po.endLocal ? po.endLocal - nowLocal + View.gameTimeNow() : null;
+                civ._updatePoseidon(po.effect, until, changes);
+                if (changes.length) raiseMovementsChanged(changes);
+                empireData.saveSoon();
             }
 
             // v3.20 : taverne : niveau servi (wineServeLevel), vin servi par heure (liste du jeu) et

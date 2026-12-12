@@ -2,6 +2,12 @@
 
 Tiré des lignes `@history` du script. Les liens d'installation de chaque version sont dans le README.
 
+## 3.32
+- Livraisons : **heure d'arrivée juste.** La durée du trajet n'est plus estimée par la formule de base (20 min par île à la vitesse 60), qui ignorait tous les bonus et donnait des arrivées bien trop tardives (63 min au lieu de 22 min dans l'exemple testé). À l'envoi, le script lit les réglages du jeu dans le formulaire Transporter : bonus du monde, Archive cartographique, gouvernement, tirant d'eau, Triton, navires de charge, Poséidon, file d'attente du port et vitesse de chargement.
+- **Poséidon** : le bonus est pris au départ, pour tous les transports quelle que soit l'île. S'il prend fin pendant le trajet, le reste du trajet est recalculé à la vitesse normale ; une réactivation en cours de route n'accélère pas. La fin du miracle est connue par le Temple (relevé depuis la v3.14) ; à chaque lecture d'un Temple de Poséidon, les transports en mer sont recalculés (onglet Ressources et alertes).
+- Conseiller militaire : l'heure exacte du jeu est gardée, avec le profil de vitesse de l'envoi, pour qu'une fin de Poséidon ultérieure soit encore appliquée.
+- Mouvements vus sans formulaire (routes commerciales, transport lu pendant le chargement) et calculs des onglets Chantiers et Boissons : formule du jeu avec les bonus mémorisés au dernier envoi, au lieu de la formule de base.
+
 ## 3.31
 - Classement : **« Tout relever » ne provoque plus de déconnexion.** Les v3.29 et v3.30 envoyaient leurs propres requêtes (Tampermonkey) avec leur propre jeton d'action : le jeton du jeu se désynchronisait, d'où une erreur puis la déconnexion. Désormais le script fait afficher **par le jeu** chaque page de classement, l'une après l'autre, comme un changement de liste fait par le joueur, et passe à la suivante après la réponse du jeu (+ 2,5 s). Arrêt si le jeu ne répond pas en 15 s. L'onglet Classement se rouvre à la fin.
 

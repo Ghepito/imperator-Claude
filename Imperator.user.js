@@ -1,6 +1,6 @@
 // ==UserScript==
-// @name           Imperator v3.31
-// @version        3.31
+// @name           Imperator v3.32
+// @version        3.32
 // @namespace      Laurent / aubergineanodyne
 // @description    Overview tables for Ikariam 0.5.0+ desktop versions in the style of Ikariam Empire Board or Ikariam ExMachina.  Rule your empire with ease!
 // @author         AubergineAnodyne (Turkish translation edit by tuncayerguden)
@@ -19,6 +19,7 @@
 // @include        https://s*.ikariam.gameforge.com/*
 // @require        https://ajax.googleapis.com/ajax/libs/jquery/1.11.1/jquery.min.js
 //
+// @history        3.32 Livraisons : duree du trajet lue dans le formulaire d'envoi (bonus du monde, Archive cartographique, gouvernement, tirant d'eau, Triton, Poseidon, file du port, vitesse de chargement) au lieu de la formule de base, qui donnait des arrivees trop tardives. Fin de Poseidon en cours de route : le reste du trajet est recalcule a la vitesse normale (une reactivation n'accelere pas). Conseiller militaire : heure exacte gardee avec le profil de vitesse de l'envoi.
 // @history        3.31 Classement : Tout relever ne fait plus de requete Tampermonkey a part (jeton d'action desynchronise, erreur puis deconnexion du jeu) ; il fait afficher par le jeu chaque page de classement l'une apres l'autre, comme un clic du joueur, et passe a la suivante apres la reponse du jeu (2,5 s). Arret si le jeu ne repond pas en 15 s.
 // @history        3.30 Onglet Classement : classement d'alliance suivi (14 classements, membres, moyenne de points) avec les memes courbes, tendances et projections ; bouton Joueur / Alliance ; Tout relever lit aussi les classements d'alliance ; export CSV avec les deux.
 // @history        3.29 Onglet Classement : suivi des 14 classements (rang et points relevés a chaque ouverture du classement ou par le bouton Tout relever), tableau recapitulatif servant de selecteur, courbes en points, indice 100 ou rang, tendance lineaire prolongee, delai de depassement du joueur devant et derriere, rivaux epingles et membres de l'alliance, export CSV. Bandeau dans la fenetre Classement du jeu.
@@ -4797,6 +4798,43 @@ if (typeof IkaTools == 'undefined') {
                         });
                     }
                 },
+                // v3.32 : paramètres de trajet lus dans le formulaire d'envoi (formule du jeu)
+                _updateTransportParams: function updateTransportParams(cityId, cfg) {
+                    var tp = this.transportParams || { archive: {} };
+                    if (!tp.archive) tp.archive = {};
+                    if (cfg.worldBonus > 0) tp.worldBonus = cfg.worldBonus;
+                    if (cfg.governmentBonus > 0) tp.governmentBonus = cfg.governmentBonus;
+                    if (cfg.fleetJourneyTime > 0) tp.fleetJourneyTime = cfg.fleetJourneyTime;
+                    if (cfg.minimum >= 0) tp.minimum = cfg.minimum;
+                    if (cfg.baseSpeed > 0) tp.transporterSpeed = cfg.baseSpeed;
+                    if (cityId != null && cfg.archiveBonus > 0) tp.archive[cityId] = cfg.archiveBonus;
+                    tp.readAt = Date.now();
+                    this.transportParams = tp;
+                },
+                // v3.32 : état de Poséidon (effet 0..1, fin en heure du jeu ou null si inconnue).
+                // Applique la fin du miracle aux transports partis avec son bonus.
+                _updatePoseidon: function updatePoseidon(effect, until, changedAccumulator) {
+                    var now = View.gameTimeNow();
+                    if (until === undefined) until = null;
+                    var prev = this.poseidon;
+                    // Le formulaire donne l'effet sans la fin : on garde la fin connue (Temple)
+                    if (effect > 0 && until === null && prev && prev.effect > 0 && prev.until > now) until = prev.until;
+                    this.poseidon = { effect: effect > 0 ? effect : 0, until: effect > 0 ? until : now, updated: Date.now() };
+                    var end = effect > 0 ? until : now;
+                    if (end === null) return 0;
+                    var n = 0;
+                    $.each(this.movements, function(id, mv) {
+                        try {
+                            if (mv && mv._setPoseidonEnd && mv._setPoseidonEnd(end)) {
+                                n++;
+                                if (changedAccumulator) changedAccumulator.push({
+                                    movement: mv, type: Constants.Movements.EventType.DATA_UPDATED });
+                            }
+                        } catch (e) {}
+                    });
+                    if (n) console.log('[Imperator] Poséidon : ' + n + ' transport(s) recalculé(s)');
+                    return n;
+                },
                 _removeMovement: function removeMovement(movementId, changedAccumulator) {
                     var movement = this.movements[movementId];
                     if (movement) {
@@ -4907,7 +4945,59 @@ if (typeof IkaTools == 'undefined') {
                 },
             });
 
-            function calculateTravelTime(island1Coords, island2Coords, units, transporters) {
+            // v3.32 : durée d'un trajet de navires marchands, formule du jeu (formulaire Transporter,
+            // journeyDraftDurationController). p : { distance, transporterSpeed, worldBonus, governmentBonus,
+            // freighterModifier, triton, archiveBonus, fleetJourneyTime, minimum }. Résultat en secondes.
+            var POSEIDON_EFFECT_BY_LEVEL = [0, 0.1, 0.3, 0.5, 0.7, 1.0];
+            function journeySeconds(p, poseidonEffect) {
+                var fleetSpeed = Math.ceil((p.transporterSpeed || 60) * (p.worldBonus || 1) *
+                                           (p.governmentBonus || 1) * (p.freighterModifier || 1)) *
+                    (1 + (p.triton || 0) + (poseidonEffect || 0));
+                var d = Math.ceil(p.distance * (p.fleetJourneyTime || 72000) / fleetSpeed * (p.archiveBonus || 1));
+                return Math.max(d, p.minimum || 0);
+            }
+            // v3.32 : heure d'arrivée d'un trajet dont la vitesse dépend de Poséidon.
+            // sp : { depart, dW (durée avec le Poséidon du départ), dN (sans), until (fin de Poséidon, null :
+            // tout le trajet) } en ms (heure du jeu). Le bonus n'est pris qu'au départ : une fois perdu en
+            // route, le reste du trajet se fait à la vitesse normale (une réactivation n'accélère pas).
+            function arrivalWithPoseidon(sp) {
+                if (!sp || typeof sp.depart !== 'number') return NaN;
+                if (!(sp.dN > sp.dW) || sp.until === null || sp.until === undefined) return sp.depart + sp.dW;
+                if (sp.until <= sp.depart) return sp.depart + sp.dN;
+                var done = (sp.until - sp.depart) / sp.dW;
+                if (done >= 1) return sp.depart + sp.dW;
+                return Math.round(sp.until + (1 - done) * sp.dN);
+            }
+            function islandDistance(c1, c2) {
+                if (c1[0] == c2[0] && c1[1] == c2[1]) return 0.5;   // même île (10 min de base)
+                return Math.sqrt(Math.pow(c1[0] - c2[0], 2) + Math.pow(c1[1] - c2[1], 2));
+            }
+            // v3.32 : paramètres mémorisés au dernier formulaire d'envoi (bonus du monde, du gouvernement,
+            // de l'Archive cartographique de chaque ville). null tant qu'aucun formulaire n'a été lu.
+            function transportParamsFor(originCityId, c1, c2) {
+                var tp = getCivilizationData().transportParams;
+                if (!tp || !tp.readAt || !c1 || !c2) return null;
+                var archive = (originCityId != null && tp.archive && tp.archive[originCityId]) || 1;
+                return { distance: islandDistance(c1, c2), transporterSpeed: tp.transporterSpeed || 60,
+                         worldBonus: tp.worldBonus || 1, governmentBonus: tp.governmentBonus || 1,
+                         freighterModifier: 1, triton: 0, archiveBonus: archive,
+                         fleetJourneyTime: tp.fleetJourneyTime || 72000, minimum: tp.minimum || 0 };
+            }
+            // v3.32 : Poséidon actif maintenant (effet, fin en heure du jeu ou null si inconnue)
+            function currentPoseidon() {
+                var po = getCivilizationData().poseidon;
+                if (!po || !(po.effect > 0)) return { effect: 0, until: null };
+                if (po.until !== null && po.until !== undefined && po.until <= View.gameTimeNow()) return { effect: 0, until: null };
+                return { effect: po.effect, until: (po.until === undefined ? null : po.until) };
+            }
+
+            function calculateTravelTime(island1Coords, island2Coords, units, transporters, originCityId) {
+                // v3.32 : navires marchands seuls : formule du jeu avec les bonus connus (Poséidon compris)
+                var onlyTransporters = transporters && !(units && units.getCargoSize && units.getCargoSize() > 0);
+                if (onlyTransporters) {
+                    var p = transportParamsFor(originCityId, island1Coords, island2Coords);
+                    if (p) return journeySeconds(p, currentPoseidon().effect) * Constants.Time.MILLIS_PER_SECOND;
+                }
                 // same island
                 if (island1Coords[0] == island2Coords[0] &&
                     island1Coords[1] == island2Coords[1]) {
@@ -4941,6 +5031,16 @@ if (typeof IkaTools == 'undefined') {
                 }
             }
 
+            // v3.32 : profil de vitesse d'un transport à partir des paramètres de la formule du jeu.
+            // poseidon : { effect, until } au départ (par défaut : l'état connu maintenant).
+            function makeSpeedProfile(p, poseidon) {
+                if (!p) return null;
+                var po = poseidon || currentPoseidon();
+                var ms = Constants.Time.MILLIS_PER_SECOND;
+                var dN = journeySeconds(p, 0) * ms, dW = journeySeconds(p, po.effect || 0) * ms;
+                return { depart: null, dW: dW, dN: dN, until: dW < dN ? (po.until === undefined ? null : po.until) : null };
+            }
+
             function Movement(
             id, type, completionTime, mission, stage, originCityId, targetCityId,
              transports, units, resources, transportTime) {
@@ -4972,6 +5072,14 @@ if (typeof IkaTools == 'undefined') {
                             this.transportTime = calculateTravelTime(
                                 originCoords, targetCoords, this.units, this.transports);
                         }
+                    }
+
+                    // v3.32 : transport : profil de vitesse (Poséidon) d'après les bonus connus. Remplacé par
+                    // celui, exact, du formulaire d'envoi ou d'une estimation déjà connue (Conseiller militaire).
+                    if (mission == Constants.Movements.Mission.TRANSPORT && originCity && targetCity) {
+                        this._speed = makeSpeedProfile(transportParamsFor(this.originCityId,
+                            originCity.getIslandCoordinates(), targetCity.getIslandCoordinates()));
+                        if (this._speed) this.transportTime = this._speed.dW;
                     }
 
                     if (!this.transportTime) {
@@ -5070,7 +5178,12 @@ if (typeof IkaTools == 'undefined') {
                         // retirera l'estimation ; le conseiller militaire donne le vrai horaire.
                         // v2.32 : une durée nulle (transport lu en chargement dans le Conseiller) est
                         // aussi inconnue : sinon la cargaison était créditée dès la fin du chargement.
-                        if (this._hasTransportTime()) {
+                        if (this._hasSpeed()) {               // v3.32 : départ réel, Poséidon pris en compte
+                            this._speed.depart = this.completionTime;
+                            this.completionTime = arrivalWithPoseidon(this._speed);
+                            this.transportTime = this.completionTime - this._speed.depart;
+                            this._startTimer();
+                        } else if (this._hasTransportTime()) {
                             this.completionTime += this.transportTime;
                             this._startTimer();
                         } else {
@@ -5141,12 +5254,50 @@ if (typeof IkaTools == 'undefined') {
                 getTimeRemaining: function getTimeRemaining() {
                     return this.completionTime - View.gameTimeNow();
                 },
-                getArrivalTime: function() {
+                getArrivalTime: function getArrivalTime() {
                     var time = this.getCompletionTime();
+                    if (this.stage == Constants.Movements.Stage.LOADING && this._hasSpeed()) {   // v3.32
+                        return arrivalWithPoseidon($.extend({}, this._speed, { depart: time }));
+                    }
                     if (this.stage == Constants.Movements.Stage.LOADING && this._hasTransportTime()) {
                         time += this.transportTime;
                     }
                     return time;
+                },
+                // v3.32 : profil de vitesse connu (durées avec et sans Poséidon)
+                _hasSpeed: function hasSpeed() {
+                    var sp = this._speed;
+                    return !!sp && typeof sp.dW === 'number' && sp.dW > 0 && typeof sp.dN === 'number' && sp.dN >= sp.dW;
+                },
+                // v3.32 : cale le départ du profil sur une heure d'arrivée exacte (Conseiller militaire)
+                _anchorSpeedTo: function anchorSpeedTo(arrival) {
+                    if (!this._hasSpeed() || typeof arrival !== 'number' || !isFinite(arrival)) return;
+                    // L'arrivée croît avec le départ, entre départ + dW et départ + dN : dichotomie
+                    var sp = this._speed, lo = arrival - sp.dN, hi = arrival - sp.dW;
+                    for (var i = 0; i < 50 && hi - lo > 0.5; i++) {
+                        sp.depart = (lo + hi) / 2;
+                        if (arrivalWithPoseidon(sp) > arrival) hi = sp.depart; else lo = sp.depart;
+                    }
+                    sp.depart = Math.round((lo + hi) / 2);
+                },
+                // v3.32 : Poséidon a pris fin (ou prendra fin) à l'heure de jeu « end ». Le trajet ne garde le
+                // bonus que jusque-là ; une fin plus tardive (réactivation) ne change rien. Renvoie true si
+                // l'heure d'arrivée a changé.
+                _setPoseidonEnd: function setPoseidonEnd(end) {
+                    if (!this._hasSpeed() || !(this._speed.dN > this._speed.dW)) return false;
+                    if (typeof end !== 'number' || !isFinite(end)) return false;
+                    var sp = this._speed;
+                    if (sp.until !== null && sp.until !== undefined && sp.until <= end) return false;
+                    var before = this.getArrivalTime();
+                    sp.until = end;
+                    if (this.stage == Constants.Movements.Stage.EN_ROUTE && !this._etaUnknown &&
+                        typeof sp.depart === 'number') {
+                        this.completionTime = arrivalWithPoseidon(sp);
+                        this.transportTime = this.completionTime - sp.depart;
+                        this._cancelTimer();
+                        this._startTimer();
+                    }
+                    return Math.abs(this.getArrivalTime() - before) >= 1000;
                 },
                 // v2.32 : durée de trajet connue (nombre > 0 ; 0, null, NaN = inconnue)
                 _hasTransportTime: function hasTransportTime() {
@@ -5326,6 +5477,53 @@ if (typeof IkaTools == 'undefined') {
             function registerShrineChangedHandler(callback) { return shrineChangedEvent().addListener(callback); }
 
 
+            // v3.32 : lit, dans la page du formulaire Transporter, ce que le jeu utilise pour la durée :
+            // transportConfig (bonus du monde, du gouvernement, de l'Archive, Poséidon, distance, file du port,
+            // vitesse de chargement) et les curseurs (tirant d'eau, Triton, navires de charge).
+            // Renvoie { depart, profile: { depart:null, dW, dN, until }, params, poseidonEffect } ou null.
+            function readTransportSpeed(win, totalResources, gameNow) {
+                var cfg = win && win.transportConfig;
+                if (!cfg || !(Number(cfg.distance) >= 0) || !(Number(cfg.fleetJourneyTime) > 0)) return null;
+                var ctl = win.journeyDurationTriton || {};
+                var draft = win.transporterDraft || {}, count = win.transporterCount || {};
+                var num = function(v, d) { var n = parseFloat(v); return isFinite(n) ? n : d; };
+                var p = {
+                    distance: num(cfg.distance, 0),
+                    transporterSpeed: num(ctl.transporterSpeed, num(cfg.transporterSpeed, 60)),
+                    worldBonus: num(ctl.worldBonus, num(cfg.worldBonus, 1)),
+                    governmentBonus: num(cfg.governmentBonus, 1),
+                    freighterModifier: (num(draft.freighters, 0) > 0 && num(count.selectedFreighters, 0) > 0) ? 1 / 20 : 1,
+                    triton: num(ctl.tritonInjectorLevel, num(cfg.tritonInjectorLevel, 0)),
+                    archiveBonus: num(ctl.marineChartArchiveBonus, num(cfg.marineChartArchiveBonus, 1)),
+                    fleetJourneyTime: num(cfg.fleetJourneyTime, 72000),
+                    minimum: num(ctl.minimumJourneyDuration, num(cfg.minimumJourneyDuration, 0))
+                };
+                var poseidon = Math.max(0, num(cfg.poseidonEffect, 0));
+                var ms = Constants.Time.MILLIS_PER_SECOND;
+                var dW = journeySeconds(p, poseidon);
+                // La durée calculée par le jeu fait foi si elle est là (mêmes entrées, même formule)
+                var gameDur = num(ctl.journeyDuration, NaN);
+                if (gameDur > 0 && Math.abs(gameDur - dW) > 2) {
+                    console.log('[Imperator] Transport : durée du jeu ' + gameDur + ' s, calculée ' + dW + ' s');
+                    dW = gameDur;
+                }
+                var dN = Math.max(dW, journeySeconds(p, 0));
+                // Départ : navires libres (file du port, heure serveur en s) + chargement
+                var loadingSpeed = num(cfg.loadingSpeed, 0);
+                var loading = (cfg.needsLoading !== 0 && loadingSpeed > 0) ? Math.ceil((totalResources || 0) / loadingSpeed) : 0;
+                var queue = num(cfg.queueTime, 0) * ms;
+                if (!(queue > 0) || Math.abs(queue - gameNow) > 7 * 86400000) queue = gameNow;   // valeur douteuse
+                var depart = Math.max(queue, gameNow) + loading * ms;
+                return {
+                    depart: depart,
+                    profile: { depart: null, dW: dW * ms, dN: dN * ms, until: null },
+                    poseidonEffect: poseidon,
+                    params: { worldBonus: p.worldBonus, governmentBonus: p.governmentBonus,
+                              fleetJourneyTime: p.fleetJourneyTime, minimum: p.minimum,
+                              baseSpeed: num(cfg.transporterSpeed, 60), archiveBonus: p.archiveBonus }
+                };
+            }
+
 
             function processTransportForm(form) {
                 var city = View.getCurrentCity();
@@ -5358,6 +5556,13 @@ if (typeof IkaTools == 'undefined') {
                 var loadingCompletion = View.gameTimeNow() +
                     (totalResources / city.getLoadingSpeed() * Constants.Time.MILLIS_PER_SECOND);
 
+                // v3.32 : réglages du jeu pour ce trajet (bonus, Poséidon, tirant d'eau, Triton, file du port)
+                var speed = null;
+                try {
+                    speed = readTransportSpeed(unsafeWindow, totalResources, View.gameTimeNow());
+                } catch (eSpeed) { console.warn('[Imperator] Lecture du formulaire de transport échouée', eSpeed); }
+                if (speed) loadingCompletion = speed.depart;
+
                 var movement = new Movement(
                     -(new Date().getTime()),
                     'own',
@@ -5372,12 +5577,29 @@ if (typeof IkaTools == 'undefined') {
                     // TODO: transport time for towns other than one's that are tracked
                 );
 
+                if (speed) {
+                    // Le constructeur a pu passer le mouvement en route (chargement nul) avec une estimation :
+                    // on repart du départ réel avec le profil exact.
+                    movement.stage = Constants.Movements.Stage.LOADING;
+                    movement.completionTime = speed.depart;
+                    movement._speed = speed.profile;
+                    movement._etaUnknown = false;
+                    movement.transportTime = speed.profile.dW;
+                }
+
                 View.registerNextIkariamAjaxRequestCallback(function saveTransportData(response) {
                     Utils.iterateIkariamAjaxResponse(response,
                                                      function lookForSuccessFeedback(index, name, data) {
                         if (name == Constants.IkariamAjaxResponseType.PROVIDE_FEEDBACK &&
                             data[0].type == 10) {
                             var changes = [];
+                            if (speed) {   // v3.32
+                                var civ = getCivilizationData();
+                                civ._updateTransportParams(city.getId(), speed.params);
+                                civ._updatePoseidon(speed.poseidonEffect, null, changes);
+                                // Fin du Poséidon du départ (connue par le Temple), sinon tout le trajet
+                                if (movement._speed.dN > movement._speed.dW) movement._speed.until = currentPoseidon().until;
+                            }
                             getCivilizationData()._updateMovement(movement, changes);
                             raiseMovementsChanged(changes);
                         }
@@ -6154,8 +6376,40 @@ if (typeof IkaTools == 'undefined') {
                         store[city.getIslandId()] = m;
                         islandMiracleData.saveAsync();
                         raiseShrineChanged();   // la barre des bénédictions se redessine
+                        if (IMP_POSEIDON_RE.test(m.name)) applyPoseidonFromTemples(store);   // v3.32
                     }
                 } catch (eMir) {}
+            }
+
+            // v3.32 : Poséidon vaut pour tous les transports du joueur, quelle que soit l'île de départ.
+            // Synthèse de ses Temples : actif si l'un d'eux l'est (niveau et fin les plus hauts), sinon terminé.
+            var IMP_POSEIDON_RE = /Pos[eé]idon/i;
+            var IMP_POSEIDON_EFFECT = [0, 0.1, 0.3, 0.5, 0.7, 1.0];
+            function poseidonFromTemples(store, nowLocal) {
+                var found = false, level = 0, end = 0;
+                $.each(store || {}, function(islandId, m) {
+                    if (!m || !IMP_POSEIDON_RE.test(m.name || '')) return;
+                    found = true;
+                    if (m.activeEnd && m.activeEnd > nowLocal) {
+                        level = Math.max(level, m.level || 0);
+                        end = Math.max(end, m.activeEnd);
+                    }
+                });
+                if (!found) return null;
+                if (!end) return { effect: 0, endLocal: null };
+                // Niveau illisible : effet inconnu, on suppose le maximum (le formulaire d'envoi donnera le vrai)
+                return { effect: IMP_POSEIDON_EFFECT[level] || 1, endLocal: end };
+            }
+            function applyPoseidonFromTemples(store) {
+                var nowLocal = Date.now();
+                var po = poseidonFromTemples(store, nowLocal);
+                if (!po) return;
+                var civ = getCivilizationData(), changes = [];
+                // Heures du Temple : locales ; mouvements : heure du jeu
+                var until = po.endLocal ? po.endLocal - nowLocal + View.gameTimeNow() : null;
+                civ._updatePoseidon(po.effect, until, changes);
+                if (changes.length) raiseMovementsChanged(changes);
+                empireData.saveSoon();
             }
 
             // v3.20 : taverne : niveau servi (wineServeLevel), vin servi par heure (liste du jeu) et
@@ -7236,8 +7490,13 @@ if (typeof IkaTools == 'undefined') {
                             if (!mv) return;
                             if (mv.getId() < 0) estimates.push(mv); else known[String(mv.getId())] = mv;
                         });
+                        var speedFor = {}; // v3.32 : profil de vitesse (Poséidon) repris du mouvement déjà connu
+                        function keepSpeed(p, mv) {
+                            if (!speedFor[p.eventId] && mv && mv._hasSpeed && mv._hasSpeed()) speedFor[p.eventId] = $.extend({}, mv._speed);
+                        }
                         function takeUnits(p) {
                             var k = known[String(p.eventId)];
+                            keepSpeed(p, k);
                             if (k && unitsCount(k) > 0) return k.getUnits();
                             for (var i = 0; i < estimates.length; i++) {
                                 var e = estimates[i];
@@ -7245,6 +7504,7 @@ if (typeof IkaTools == 'undefined') {
                                     String(e.getOriginCityId()) === String(p.originCityId) &&
                                     String(e.getTargetCityId()) === String(p.targetCityId)) {
                                     estimates[i] = null; // une estimation ne sert qu'une fois
+                                    keepSpeed(p, e);
                                     return e.getUnits();
                                 }
                             }
@@ -7287,6 +7547,16 @@ if (typeof IkaTools == 'undefined') {
                                 p.originCityId, p.targetCityId,
                                 0, unitsFor[p.eventId] || new MilitaryUnits(), p.resources, 0
                             );
+                            // v3.32 : profil de vitesse : celui de l'envoi s'il est connu, calé sur l'heure exacte
+                            // du jeu ; une fin de Poséidon ultérieure pourra encore être appliquée.
+                            if (speedFor[p.eventId]) {
+                                mv._speed = speedFor[p.eventId];
+                                mv._etaUnknown = false;
+                            }
+                            if (mv._hasSpeed && mv._hasSpeed()) {
+                                if (mv.getStage() == Constants.Movements.Stage.EN_ROUTE) mv._anchorSpeedTo(p.completion);
+                                else if (mv.getStage() == Constants.Movements.Stage.LOADING) mv.transportTime = mv._speed.dW;
+                            }
                             civ._updateMovement(mv, changes);
                         });
                         if (toDrop.length) console.log('[Imperator] Conseiller militaire : ' + toDrop.length +
@@ -12598,7 +12868,7 @@ line-height: normal !important; \
                 var o=src[i], av=Math.floor(o.surplus/CAP); if (av<=0) continue;
                 var take=Math.min(av,remShips), qty=take*CAP;
                 var ls=0; try{ls=o.city.getLoadingSpeed();}catch(x){}
-                var tms=0; try{tms=IkaTools.EmpireData.calculateTravelTime(o.city.getIslandCoordinates(),targetCoords,null,true);}catch(x){}
+                var tms=0; try{tms=IkaTools.EmpireData.calculateTravelTime(o.city.getIslandCoordinates(),targetCoords,null,true,o.city.getId());}catch(x){}
                 var loadMin=(ls>0)?((qty/ls)/60):0, travelMin=tms/60000;
                 used.push({ name:(o.city.getName?o.city.getName():''), ships:take, qty:qty, loadMin:loadMin, travelMin:travelMin, dist:o.dist });
                 total+=take; remShips-=take;
@@ -12622,7 +12892,7 @@ line-height: normal !important; \
             for (var i=0;i<src.length && rem>0;i++){
                 var o=src[i], take=Math.min(o.ca,rem), qty=take*CAPc;
                 var ls=0; try{ls=o.city.getLoadingSpeed();}catch(x){}
-                var tms=0; try{tms=IkaTools.EmpireData.calculateTravelTime(o.city.getIslandCoordinates(),targetCoords,null,true);}catch(x){}
+                var tms=0; try{tms=IkaTools.EmpireData.calculateTravelTime(o.city.getIslandCoordinates(),targetCoords,null,true,o.city.getId());}catch(x){}
                 var loadMin=(ls>0)?((qty/ls)/60):0, travelMin=(tms/60000)*RATIO, arr=loadMin+travelMin;
                 used.push({ name:(o.city.getName?o.city.getName():''), ca:take, qty:qty, dist:o.dist });
                 if (arr>maxArr) maxArr=arr; rem-=take;
